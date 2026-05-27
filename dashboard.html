@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>HMS Impact Dashboard | Pantang Hospital | Downloadable Charts & Tables</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <!-- Chart.js + Data Labels Plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <!-- html2canvas for PNG export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #f0f4f8;
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            padding: 30px 20px;
+            color: #1e2a3a;
+        }
+        .container { max-width: 1600px; margin: 0 auto; }
+        h1 {
+            font-size: 1.8rem;
+            color: #0b3b5f;
+            border-left: 6px solid #2c7da0;
+            padding-left: 20px;
+            margin-bottom: 8px;
+        }
+        .sub {
+            color: #2c5a7a;
+            margin-bottom: 25px;
+            padding-left: 26px;
+            font-weight: 500;
+            border-bottom: 1px solid #cbdde9;
+            padding-bottom: 12px;
+        }
+        .btn-refresh {
+            background: #2c7da0;
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .btn-refresh:hover { background: #1f6392; }
+        .section {
+            background: white;
+            border-radius: 28px;
+            padding: 25px 28px;
+            margin-bottom: 35px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+        }
+        .section h2 {
+            color: #1e4663;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            border-left: 5px solid #2c7da0;
+            padding-left: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .btn-download-table {
+            background: #2c7da0;
+            color: white;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .btn-download-table:hover {
+            background: #1f6392;
+            transform: scale(1.02);
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: #f8fafc;
+            border-radius: 20px;
+            padding: 18px 20px;
+            border-top: 4px solid #2c7da0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+        .stat-number {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: #0f2c3d;
+        }
+        .chart-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        .chart-card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 15px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+            border: 1px solid #e2edf2;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .chart-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            border-color: #2c7da0;
+        }
+        .chart-card h4 {
+            text-align: center;
+            color: #2c6079;
+            margin-bottom: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .download-icon {
+            font-size: 0.8rem;
+            background: #eef3fc;
+            padding: 3px 8px;
+            border-radius: 20px;
+            color: #2c7da0;
+            font-weight: normal;
+        }
+        canvas { max-height: 280px; width: 100%; }
+        .table-wrapper {
+            overflow-x: auto;
+            margin: 20px 0;
+            border-radius: 16px;
+            border: 1px solid #e2edf2;
+            position: relative;
+            background: white;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            background: white;
+            table-layout: auto;
+        }
+        th, td {
+            border: 1px solid #dce5ef;
+            padding: 8px 6px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        th {
+            background: #eef3fc;
+            font-weight: 700;
+            color: #1e4663;
+            position: sticky;
+            top: 0;
+            font-size: 0.8rem;
+            padding: 8px 5px;
+        }
+        /* Number column - narrow */
+        th:first-child, td:first-child {
+            width: 40px;
+            padding: 8px 3px;
+        }
+        /* Statement column - takes remaining space but not too wide */
+        .statement-col { 
+            text-align: left; 
+            font-weight: 600; 
+            background: #fafcff;
+            font-size: 0.8rem;
+            line-height: 1.3;
+            padding: 8px 10px;
+            width: auto;
+            white-space: normal;
+            word-break: break-word;
+        }
+        /* Score columns - narrow fixed width */
+        th:nth-child(n+3):nth-child(-n+7), 
+        td:nth-child(n+3):nth-child(-n+7) {
+            width: 46px;
+            padding: 8px 3px;
+        }
+        /* Total N column */
+        th:last-child, td:last-child {
+            width: 65px;
+            padding: 8px 3px;
+        }
+        .score-cell { 
+            font-weight: 500; 
+            background: #ffffff;
+            font-size: 0.8rem;
+        }
+        .insight {
+            background: #e6f3f7;
+            border-left: 5px solid #2c7da0;
+            padding: 15px 20px;
+            border-radius: 20px;
+            margin-top: 20px;
+        }
+        footer { text-align: center; padding: 20px; color: #5b6e8c; font-size: 0.75rem; }
+        .loading { text-align: center; padding: 60px; font-size: 1.3rem; color: #2c7da0; }
+        .table-header-with-btn {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        @media (max-width: 760px) {
+            .chart-row { grid-template-columns: 1fr; }
+            .section { padding: 18px; }
+            th, td { font-size: 0.7rem; padding: 5px 3px; }
+            .statement-col { font-size: 0.7rem; padding: 5px 6px; }
+            th:first-child, td:first-child { width: 30px; }
+            th:nth-child(n+3):nth-child(-n+7), td:nth-child(n+3):nth-child(-n+7) { width: 35px; }
+            th:last-child, td:last-child { width: 50px; }
+        }
+
+        /* FORCE RESPONSE COLUMNS TO TOUCH THE STATEMENT COLUMN */
+.table-wrapper {
+    overflow-x: auto;
+    margin: 20px 0;
+    border-radius: 16px;
+    border: 1px solid #e2edf2;
+    background: white;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    table-layout: fixed !important;  /* THIS IS KEY - prevents auto distribution */
+}
+
+/* Force each column to EXACT width - no flexibility */
+th:nth-child(1), td:nth-child(1) { width: 35px !important; }
+th:nth-child(2), td:nth-child(2) { width: 280px !important; }  /* Statement column - limited width */
+th:nth-child(3), td:nth-child(3) { width: 36px !important; }
+th:nth-child(4), td:nth-child(4) { width: 36px !important; }
+th:nth-child(5), td:nth-child(5) { width: 36px !important; }
+th:nth-child(6), td:nth-child(6) { width: 36px !important; }
+th:nth-child(7), td:nth-child(7) { width: 36px !important; }
+th:nth-child(8), td:nth-child(8) { width: 50px !important; }
+
+/* Remove ALL padding between statement and first response column */
+.statement-col {
+    text-align: left !important;
+    font-weight: 500;
+    background: #fafcff;
+    font-size: 0.78rem;
+    line-height: 1.25;
+    padding: 6px 2px 6px 6px !important;  /* Minimal right padding */
+    word-break: break-word;
+    white-space: normal;
+}
+
+/* First response column (score 1) - remove left padding to close gap */
+td:nth-child(3), th:nth-child(3) {
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    text-align: center !important;
+}
+
+/* All other score columns */
+td:nth-child(n+4):nth-child(-n+7), 
+th:nth-child(n+4):nth-child(-n+7) {
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    text-align: center !important;
+}
+
+/* Remove ANY extra spacing from all cells */
+th, td {
+    border: 1px solid #dce5ef;
+    padding: 6px 3px !important;
+    margin: 0 !important;
+}
+
+/* Force the table to not add extra space between columns */
+table {
+    border-spacing: 0 !important;
+    empty-cells: show !important;
+}
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🏥 IMPACT OF HOSPITAL MANAGEMENT SYSTEM (HMS)</h1>
+    <div class="sub">Mental Health Professionals at Pantang Hospital, Accra | Raw Score Tables + Degree-Based Pie Charts | Click charts or table buttons to download as PNG</div>
+    <button class="btn-refresh" id="refreshBtn">🔄 Refresh Data (Live from Firestore)</button>
+    <div id="dashboardContent"><div class="loading">⏳ Fetching survey responses from Firestore...</div></div>
+    <footer>🔐 Anonymous data from collection: hms_mental_health_survey | Click on any chart card to download PNG | Click 📸 Table Download to save table as image</footer>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyC7FDWkA5wJ10eKjB9rtKticpcOJAg4J2w",
+        authDomain: "fingbrain-f2413.firebaseapp.com",
+        projectId: "fingbrain-f2413",
+        storageBucket: "fingbrain-f2413.firebasestorage.app",
+        messagingSenderId: "353977613992",
+        appId: "1:353977613992:web:8ac9020732454fee0e0c9d"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    Chart.register(ChartDataLabels);
+    let chartInstances = {};
+
+    function destroyCharts() {
+        Object.values(chartInstances).forEach(ch => { if (ch && typeof ch.destroy === 'function') ch.destroy(); });
+        chartInstances = {};
+    }
+
+    function computeDistribution(values) {
+        const dist = {1:0, 2:0, 3:0, 4:0, 5:0};
+        values.forEach(v => { if (v >= 1 && v <= 5) dist[v]++; });
+        return dist;
+    }
+
+    const B_STATEMENTS = [
+        "Register new patients", "Document patient medical histories", "Record clinical notes and observations",
+        "Prescribe medications for patients", "Order laboratory or diagnostic tests", "Retrieve past patient records",
+        "Review laboratory results", "Schedule patient appointments", "Communicate with other healthcare professionals",
+        "Track patient progress over time", "Generate patient discharge summaries", "Enter mental health assessment scores",
+        "Document medication administration", "Access patient allergy and adverse reaction info", "Print patient reports or documents",
+        "Verify patient insurance or billing information", "Record vital signs and clinical measurements",
+        "Refer patients to other departments or specialists", "Document incident reports or adverse events",
+        "Overall frequency of HMS use during routine care"
+    ];
+
+    const C_STATEMENTS = [
+        "Improved patient record management", "Reduced patient waiting time", "Improved communication among professionals",
+        "Reduced medication errors", "Improved clinical decision-making", "Enhanced speed of diagnosing patients",
+        "Improved coordination of care across departments", "Patient data more accurate and reliable",
+        "Improved overall quality of healthcare delivery", "Enhanced patient safety", "Reduced time spent on paperwork",
+        "Improved continuity of care", "Easier to track chronic mental health conditions", "Reduced duplication of tests",
+        "Improved ability to monitor patient outcomes", "Enhanced legibility of patient records",
+        "Improved patient satisfaction", "Reduced lost or missing patient files", "Improved ability to conduct clinical audits",
+        "Enhanced data availability for research"
+    ];
+
+    const D_STATEMENTS = [
+        "Adequate training on HMS", "User interface easy to navigate", "Frequent system downtime disrupts work",
+        "Poor internet connectivity affects use", "Erratic power supply affects use", "Adequate technical support available",
+        "Heavy workload makes consistent use difficult", "Lack sufficient computer skills", "Resist using HMS (prefer paper)",
+        "Do not perceive HMS as beneficial", "Not enough computers with HMS access", "Overall challenges limit effective use",
+        "HMS system too slow / long load time", "HMS system crashes frequently", "Concerned about data confidentiality",
+        "Lack of management support discourages use", "Too many steps for simple tasks", "Difficulty remembering login credentials",
+        "No regular feedback/support system", "Need both paper records and HMS (double entry)", "Lack of time to learn new features",
+        "HMS not well adapted to mental health workflows", "Eye strain or fatigue from prolonged use", "Language barriers affect use"
+    ];
+
+    async function downloadElementAsPNG(element, fileName) {
+        try {
+            const canvas = await html2canvas(element, {
+                scale: 3,
+                backgroundColor: '#ffffff',
+                logging: false,
+                useCORS: true,
+                allowTaint: false
+            });
+            
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            return true;
+        } catch (err) {
+            console.error('Download failed:', err);
+            return false;
+        }
+    }
+
+    async function downloadChartAsPNG(canvas, title) {
+        try {
+            const fileName = `${title.replace(/[^a-z0-9]/gi, '_').substring(0, 50)}.png`;
+            const dataUrl = canvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = dataUrl;
+            link.click();
+            return true;
+        } catch (err) {
+            console.error('Chart download failed:', err);
+            return false;
+        }
+    }
+
+    async function fetchAndRender() {
+        const container = document.getElementById('dashboardContent');
+        container.innerHTML = '<div class="loading">📡 Fetching HMS survey responses from Firestore...</div>';
+        
+        try {
+            const snapshot = await db.collection("hms_mental_health_survey").get();
+            if (snapshot.empty) {
+                container.innerHTML = `<div class="section"><h2>⚠️ No data found</h2><p>No responses in "hms_mental_health_survey" collection.</p></div>`;
+                return;
+            }
+
+            const responses = [];
+            snapshot.forEach(doc => responses.push({ id: doc.id, ...doc.data() }));
+            const total = responses.length;
+
+            const bValues = Array(20).fill().map(() => []);
+            const cValues = Array(20).fill().map(() => []);
+            const dValues = Array(24).fill().map(() => []);
+
+            let demoTrained = 0;
+            const genderCount = { Male: 0, Female: 0, "Prefer not to say": 0 };
+            const ageCount = { "20-29":0, "30-39":0, "40-49":0, "50-59":0, "60 and above":0 };
+            const weeklyHoursCount = { "<5h":0, "5-10h":0, "11-20h":0, "21-30h":0, ">30h":0 };
+
+            responses.forEach(resp => {
+                const demo = resp.demographic || {};
+                if (demo.gender && genderCount.hasOwnProperty(demo.gender)) genderCount[demo.gender]++;
+                if (demo.age && ageCount.hasOwnProperty(demo.age)) ageCount[demo.age]++;
+                if (demo.formal_training === 'Yes') demoTrained++;
+                const hrs = demo.weekly_hms_hours;
+                if (hrs === 'Less than 5 hours') weeklyHoursCount["<5h"]++;
+                else if (hrs === '5-10 hours') weeklyHoursCount["5-10h"]++;
+                else if (hrs === '11-20 hours') weeklyHoursCount["11-20h"]++;
+                else if (hrs === '21-30 hours') weeklyHoursCount["21-30h"]++;
+                else if (hrs === 'More than 30 hours') weeklyHoursCount[">30h"]++;
+
+                const secB = resp.section_b_utilization || {};
+                for (let i=1; i<=20; i++) { let val = secB[`B${i}`]; if (typeof val === 'number') bValues[i-1].push(val); }
+                const secC = resp.section_c_impact || {};
+                for (let i=1; i<=20; i++) { let val = secC[`C${i}`]; if (typeof val === 'number') cValues[i-1].push(val); }
+                const secD = resp.section_d_challenges || {};
+                for (let i=1; i<=24; i++) { let val = secD[`D${i}`]; if (typeof val === 'number') dValues[i-1].push(val); }
+            });
+
+            const bDists = bValues.map(arr => computeDistribution(arr));
+            const cDists = cValues.map(arr => computeDistribution(arr));
+            const dDists = dValues.map(arr => computeDistribution(arr));
+
+            const bMeans = bValues.map(arr => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(2) : 0);
+            const avgUtilization = (bMeans.reduce((a,b)=>a+parseFloat(b),0)/20).toFixed(2);
+            
+            const allBResponses = bValues.flat();
+            const overallBDist = computeDistribution(allBResponses);
+            const allCResponses = cValues.flat();
+            const overallCDist = computeDistribution(allCResponses);
+            const allDResponses = dValues.flat();
+            const overallDDist = computeDistribution(allDResponses);
+            
+            const trainingPercent = ((demoTrained / total) * 100).toFixed(1);
+
+            function buildRawTable(statements, dists, sectionName, tableId) {
+                let headerRow = `<tr>
+                    <th>#</th>
+                    <th>Statement / Item</th>
+                    <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+                    <th>Total N</th>
+                </tr>`;
+                let rows = '';
+                for (let i = 0; i < statements.length; i++) {
+                    const dist = dists[i];
+                    const totalN = (dist[1]+dist[2]+dist[3]+dist[4]+dist[5]);
+                    rows += `<tr>
+                        <td style="font-weight:700; text-align:center;">${sectionName}${i+1}</td>
+                        <td class="statement-col">${statements[i]}</td>
+                        <td class="score-cell">${dist[1] || 0}</td>
+                        <td class="score-cell">${dist[2] || 0}</td>
+                        <td class="score-cell">${dist[3] || 0}</td>
+                        <td class="score-cell">${dist[4] || 0}</td>
+                        <td class="score-cell">${dist[5] || 0}</td>
+                        <td class="score-cell"><strong>${totalN}</strong></td>
+                    </tr>`;
+                }
+                return `<div class="table-wrapper" id="${tableId}">\n<table>\n<thead>${headerRow}</thead>\n<tbody>${rows}</tbody>\n</table>\n</div>`;
+            }
+
+            const b1Dist = bDists[0];
+            const b6Dist = bDists[5];
+            const d13Dist = dDists[12];
+            const d1Dist = dDists[0];
+
+            const cMeans = cValues.map(arr => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length) : 0);
+            const dMeans = dValues.map(arr => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length) : 0);
+            const topImpacts = [...cMeans.map((m, idx) => ({ mean: m, label: C_STATEMENTS[idx] }))].sort((a,b) => b.mean - a.mean).slice(0,5);
+            const topChallenges = [...dMeans.map((m, idx) => ({ mean: m, label: D_STATEMENTS[idx] }))].sort((a,b) => b.mean - a.mean).slice(0,5);
+            const topB = [...bMeans.map((m, idx) => ({ mean: parseFloat(m), label: B_STATEMENTS[idx].substring(0, 32) }))].sort((a,b) => b.mean - a.mean).slice(0,5);
+
+            let html = `
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-number">${total}</div><div>Total Respondents</div><div>Mental Health Professionals</div></div>
+                    <div class="stat-card"><div class="stat-number">${avgUtilization}/5</div><div>Avg. HMS Utilization</div><div>Section B (1=Never→5=Always)</div></div>
+                    <div class="stat-card"><div class="stat-number">${trainingPercent}%</div><div>Formal Training Received</div><div>${demoTrained} out of ${total} trained</div></div>
+                </div>
+            `;
+
+            // Demographics
+            html += `<div class="section"><div class="table-header-with-btn"><h2>👥 Demographics & Training Overview</h2></div>
+            <div class="chart-row">
+                <div class="chart-card" data-chart-title="Gender Distribution"><h4>Gender Distribution <span class="download-icon">📸 Click to download</span></h4><canvas id="genderPieChart"></canvas></div>
+                <div class="chart-card" data-chart-title="Age Groups"><h4>Age Groups <span class="download-icon">📸 Click to download</span></h4><canvas id="agePieChart"></canvas></div>
+                <div class="chart-card" data-chart-title="Formal HMS Training"><h4>Formal HMS Training <span class="download-icon">📸 Click to download</span></h4><canvas id="trainingPieChart"></canvas></div>
+                <div class="chart-card" data-chart-title="Weekly HMS Usage Hours"><h4>Weekly HMS Usage Hours <span class="download-icon">📸 Click to download</span></h4><canvas id="weeklyBarChart"></canvas></div>
+            </div>
+            </div>`;
+
+            // SECTION B
+            html += `<div class="section" id="sectionB">
+                <div class="table-header-with-btn"><h2>⚙️ SECTION B: Level of HMS Utilization (1=Never → 5=Always)</h2><button class="btn-download-table" data-table-id="tableB" data-table-title="Section_B_Utilization">📸 Download Table B as PNG</button></div>
+                ${buildRawTable(B_STATEMENTS, bDists, 'B', 'tableB')}
+                <div class="chart-row">
+                    <div class="chart-card" data-chart-title="B1_Register_new_patients"><h4>B1: Register new patients <span class="download-icon">📸 Click to download</span></h4><canvas id="b1DistChart"></canvas></div>
+                    <div class="chart-card" data-chart-title="B6_Retrieve_past_records"><h4>B6: Retrieve past patient records <span class="download-icon">📸 Click to download</span></h4><canvas id="b6DistChart"></canvas></div>
+                    <div class="chart-card" data-chart-title="Overall_B_Distribution"><h4>📊 Overall B Distribution <span class="download-icon">📸 Click to download</span></h4><canvas id="overallBPieChart"></canvas></div>
+                </div>
+                <div class="chart-row">
+                    <div class="chart-card" data-chart-title="Top_5_Most_Used_Tasks"><h4>Top 5 Most Used Tasks (Mean) <span class="download-icon">📸 Click to download</span></h4><canvas id="topBTasksChart"></canvas></div>
+                    <div class="chart-card" data-chart-title="Overall_Utilization_Bar"><h4>Overall Utilization (Bar) <span class="download-icon">📸 Click to download</span></h4><canvas id="overallBDistChart"></canvas></div>
+                </div>
+                <div class="insight">💡 Average utilization across all 20 tasks: <strong>${avgUtilization}/5</strong>.</div>
+            </div>`;
+
+            // SECTION C
+            html += `<div class="section" id="sectionC">
+                <div class="table-header-with-btn"><h2>📈 SECTION C: Impact of HMS (1=Strongly Disagree → 5=Strongly Agree)</h2><button class="btn-download-table" data-table-id="tableC" data-table-title="Section_C_Impact">📸 Download Table C as PNG</button></div>
+                ${buildRawTable(C_STATEMENTS, cDists, 'C', 'tableC')}
+                <div class="chart-row">
+                    <div class="chart-card" data-chart-title="Top_5_Positive_Impacts"><h4>Top 5 Positive Impacts (Mean) <span class="download-icon">📸 Click to download</span></h4><canvas id="topImpactsChart"></canvas></div>
+                    <div class="chart-card" data-chart-title="Overall_C_Distribution"><h4>📊 Overall C Distribution <span class="download-icon">📸 Click to download</span></h4><canvas id="overallCPieChart"></canvas></div>
+                </div>
+                <div class="insight">✨ Most agreed impact: "${topImpacts[0]?.label.substring(0,60)}" (${topImpacts[0]?.mean.toFixed(2)}/5).</div>
+            </div>`;
+
+            // SECTION D
+            html += `<div class="section" id="sectionD">
+                <div class="table-header-with-btn"><h2>⚠️ SECTION D: Challenges and Barriers (1=Strongly Disagree → 5=Strongly Agree)</h2><button class="btn-download-table" data-table-id="tableD" data-table-title="Section_D_Challenges">📸 Download Table D as PNG</button></div>
+                ${buildRawTable(D_STATEMENTS, dDists, 'D', 'tableD')}
+                <div class="chart-row">
+                    <div class="chart-card" data-chart-title="Top_5_Critical_Barriers"><h4>Top 5 Critical Barriers (Mean) <span class="download-icon">📸 Click to download</span></h4><canvas id="topChallengesChart"></canvas></div>
+                    <div class="chart-card" data-chart-title="D13_System_too_slow"><h4>D13: System too slow <span class="download-icon">📸 Click to download</span></h4><canvas id="d13DistChart"></canvas></div>
+                </div>
+                <div class="chart-row">
+                    <div class="chart-card" data-chart-title="D1_Adequate_training"><h4>D1: Adequate training received <span class="download-icon">📸 Click to download</span></h4><canvas id="d1DistChart"></canvas></div>
+                    <div class="chart-card" data-chart-title="Overall_D_Distribution"><h4>📊 Overall D Distribution <span class="download-icon">📸 Click to download</span></h4><canvas id="overallDPieChart"></canvas></div>
+                </div>
+                <div class="insight">⚠️ Top barrier: "${topChallenges[0]?.label.substring(0,60)}" (${topChallenges[0]?.mean.toFixed(2)}/5). Only ${trainingPercent}% received formal training.</div>
+            </div>`;
+
+            container.innerHTML = html;
+            destroyCharts();
+
+            // Helper: Bar chart
+            function renderBarChart(id, labels, data, bgColor) {
+                const ctx = document.getElementById(id)?.getContext('2d');
+                if (!ctx) return;
+                chartInstances[id] = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels: labels, datasets: [{ data: data, backgroundColor: bgColor, borderWidth: 0 }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: true,
+                        plugins: { legend: { display: false }, datalabels: { anchor: 'end', align: 'top', offset: 4, color: '#1e3b4f', font: { weight: 'bold', size: 11 }, formatter: (v) => v } }
+                    }
+                });
+            }
+
+            // Helper: Pie chart showing ONLY degrees
+            function renderDegreeOnlyPieChart(id, labels, counts, bgColors) {
+                const filtered = labels.reduce((acc, label, idx) => {
+                    if (counts[idx] > 0) {
+                        acc.labels.push(label);
+                        acc.counts.push(counts[idx]);
+                        acc.colors.push(bgColors[idx % bgColors.length]);
+                    }
+                    return acc;
+                }, { labels: [], counts: [], colors: [] });
+                
+                if (filtered.counts.length === 0) {
+                    const ctx = document.getElementById(id)?.getContext('2d');
+                    if (ctx) chartInstances[id] = new Chart(ctx, { type: 'pie', data: { labels: ['No data'], datasets: [{ data: [1], backgroundColor: ['#cccccc'] }] } });
+                    return;
+                }
+                
+                const total = filtered.counts.reduce((a,b) => a + b, 0);
+                const degrees = filtered.counts.map(c => ((c / total) * 360).toFixed(1));
+                
+                const ctx = document.getElementById(id)?.getContext('2d');
+                if (!ctx) return;
+                
+                chartInstances[id] = new Chart(ctx, {
+                    type: 'pie',
+                    data: { labels: filtered.labels, datasets: [{ data: filtered.counts, backgroundColor: filtered.colors, borderWidth: 0 }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: true,
+                        plugins: {
+                            legend: { position: 'right' },
+                            tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw} responses (${((ctx.raw/total)*100).toFixed(1)}%)` } },
+                            datalabels: {
+                                color: 'white',
+                                font: { weight: 'bold', size: 13 },
+                                anchor: 'center',
+                                align: 'center',
+                                offset: 0,
+                                formatter: (value, context) => {
+                                    const idx = context.dataIndex;
+                                    const deg = degrees[idx];
+                                    return `${deg}°`;
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Demographics
+            const genderLabels = Object.keys(genderCount).filter(k => genderCount[k] > 0);
+            const genderData = genderLabels.map(k => genderCount[k]);
+            renderDegreeOnlyPieChart('genderPieChart', genderLabels, genderData, ['#2c7da0','#f4a261','#9aaebf']);
+            
+            const ageLabelsAll = Object.keys(ageCount);
+            const ageDataAll = ageLabelsAll.map(k => ageCount[k]);
+            renderDegreeOnlyPieChart('agePieChart', ageLabelsAll, ageDataAll, ['#52b788','#2c7da0','#61a5c2','#89c2d9','#c44536']);
+            
+            renderDegreeOnlyPieChart('trainingPieChart', ['Trained', 'Not Trained'], [demoTrained, total-demoTrained], ['#2c7da0','#cbd5e1']);
+            
+            const weekLabels = Object.keys(weeklyHoursCount);
+            const weekData = weekLabels.map(k => weeklyHoursCount[k]);
+            renderBarChart('weeklyBarChart', weekLabels, weekData, '#89c2d9');
+            
+            // Section B
+            const likertLabels = ['1', '2', '3', '4', '5'];
+            renderBarChart('b1DistChart', likertLabels, [b1Dist[1], b1Dist[2], b1Dist[3], b1Dist[4], b1Dist[5]], '#4c9faf');
+            renderBarChart('b6DistChart', likertLabels, [b6Dist[1], b6Dist[2], b6Dist[3], b6Dist[4], b6Dist[5]], '#4c9faf');
+            
+            const overallBLabels = ['1 (Never)', '2', '3', '4', '5 (Always)'];
+            const overallBdata = [overallBDist[1], overallBDist[2], overallBDist[3], overallBDist[4], overallBDist[5]];
+            renderDegreeOnlyPieChart('overallBPieChart', overallBLabels, overallBdata, ['#c44536','#e76f51','#f4a261','#52b788','#2c7da0']);
+            
+            renderBarChart('topBTasksChart', topB.map(t => t.label), topB.map(t => t.mean), '#2c7da0');
+            renderBarChart('overallBDistChart', likertLabels, overallBdata, '#61a5c2');
+            
+            // Section C
+            renderBarChart('topImpactsChart', topImpacts.map(t => t.label.substring(0, 32)), topImpacts.map(t => t.mean), '#2c7da0');
+            const overallCLabels = ['1-SD', '2-D', '3-N', '4-A', '5-SA'];
+            const overallCdata = [overallCDist[1], overallCDist[2], overallCDist[3], overallCDist[4], overallCDist[5]];
+            renderDegreeOnlyPieChart('overallCPieChart', overallCLabels, overallCdata, ['#c44536','#e76f51','#f4a261','#52b788','#2c7da0']);
+            
+            // Section D
+            renderBarChart('topChallengesChart', topChallenges.map(t => t.label.substring(0, 32)), topChallenges.map(t => t.mean), '#c44536');
+            renderBarChart('d13DistChart', likertLabels, [d13Dist[1], d13Dist[2], d13Dist[3], d13Dist[4], d13Dist[5]], '#c44536');
+            renderBarChart('d1DistChart', likertLabels, [d1Dist[1], d1Dist[2], d1Dist[3], d1Dist[4], d1Dist[5]], '#e76f51');
+            const overallDLabels = ['1-SD', '2-D', '3-N', '4-A', '5-SA'];
+            const overallDdata = [overallDDist[1], overallDDist[2], overallDDist[3], overallDDist[4], overallDDist[5]];
+            renderDegreeOnlyPieChart('overallDPieChart', overallDLabels, overallDdata, ['#2c7da0','#61a5c2','#89c2d9','#f4a261','#c44536']);
+
+            // Add click-to-download for charts
+            document.querySelectorAll('.chart-card').forEach(card => {
+                card.addEventListener('click', async (e) => {
+                    const canvas = card.querySelector('canvas');
+                    const chartTitle = card.getAttribute('data-chart-title') || 'chart';
+                    if (canvas) {
+                        const success = await downloadChartAsPNG(canvas, chartTitle);
+                        if (success && card.querySelector('.download-icon')) {
+                            card.querySelector('.download-icon').innerHTML = '✅ Downloaded!';
+                            setTimeout(() => {
+                                if (card.querySelector('.download-icon')) card.querySelector('.download-icon').innerHTML = '📸 Click to download';
+                            }, 1500);
+                        }
+                    }
+                });
+            });
+
+            // Add click-to-download for tables
+            document.querySelectorAll('.btn-download-table').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const tableId = btn.getAttribute('data-table-id');
+                    const tableTitle = btn.getAttribute('data-table-title') || 'table';
+                    const tableWrapper = document.getElementById(tableId);
+                    if (tableWrapper) {
+                        const fileName = `${tableTitle}.png`;
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = '⏳ Downloading...';
+                        const success = await downloadElementAsPNG(tableWrapper, fileName);
+                        btn.innerHTML = success ? '✅ Downloaded!' : '❌ Failed';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                });
+            });
+
+        } catch (err) {
+            console.error(err);
+            document.getElementById('dashboardContent').innerHTML = `<div class="section"><h2>⚠️ Error</h2><p>${err.message}. Check Firebase collection "hms_mental_health_survey".</p></div>`;
+        }
+    }
+
+    fetchAndRender();
+    document.getElementById('refreshBtn').addEventListener('click', fetchAndRender);
+</script>
+</body>
+</html>

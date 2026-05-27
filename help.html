@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Quota Filler | HMS Impact Survey - Pantang Hospital (55 Samples)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #eef2f7 0%, #d9e2ec 100%);
+            padding: 30px 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 1100px; margin: 0 auto; }
+        .card {
+            background: white;
+            border-radius: 36px;
+            box-shadow: 0 25px 45px -12px rgba(0,0,0,0.25);
+            padding: 32px 40px;
+            margin-bottom: 25px;
+        }
+        h1 {
+            font-size: 1.8rem;
+            color: #0b3b5f;
+            border-left: 6px solid #2c7da0;
+            padding-left: 20px;
+            margin-bottom: 8px;
+        }
+        .sub {
+            color: #2c5a7a;
+            margin-bottom: 25px;
+            padding-left: 26px;
+            border-bottom: 1px solid #cbdde9;
+            padding-bottom: 15px;
+        }
+        .stats-panel {
+            background: #f0f6fa;
+            border-radius: 28px;
+            padding: 20px 25px;
+            margin-bottom: 30px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stat-badge {
+            background: white;
+            border-radius: 60px;
+            padding: 10px 24px;
+            font-weight: 700;
+            color: #1a4d6b;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .target-card {
+            background: linear-gradient(135deg, #e8f0f8 0%, #dce8f2 100%);
+            border-radius: 28px;
+            padding: 25px;
+            text-align: center;
+            margin: 20px 0;
+            border: 1px solid #c0d4e4;
+        }
+        .target-number {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: #1f6392;
+        }
+        button {
+            background: #1f6392;
+            border: none;
+            color: white;
+            font-weight: 700;
+            padding: 14px 32px;
+            border-radius: 60px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-right: 12px;
+            margin-top: 8px;
+        }
+        button:hover { background: #0b4b6e; transform: scale(1.02); }
+        .btn-secondary { background: #4a6a85; }
+        .btn-danger { background: #b4442c; }
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            margin: 20px 0 10px;
+            border-top: 1px solid #cbdde9;
+            padding-top: 25px;
+        }
+        .log-area {
+            background: #1e2a36;
+            color: #b3e4f5;
+            font-family: monospace;
+            border-radius: 24px;
+            padding: 18px;
+            max-height: 280px;
+            overflow-y: auto;
+            font-size: 0.78rem;
+            margin-top: 20px;
+        }
+        .log-entry { border-bottom: 1px solid #2c4858; padding: 6px 0; }
+        footer { text-align: center; font-size: 0.7rem; color: #5b6e8c; margin-top: 20px; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+        .progress-bar-big {
+            background: #cbdde6;
+            border-radius: 30px;
+            height: 20px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill-big {
+            background: #2c7da0;
+            height: 100%;
+            width: 0%;
+            border-radius: 30px;
+            transition: width 0.3s;
+        }
+        @media (max-width: 700px) { .card { padding: 20px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1>🧪 QUOTA FILLER: HMS IMPACT SURVEY</h1>
+        <div class="sub">📍 Pantang Hospital, Accra — Mental Health Professionals | <strong>Target: 55 complete responses</strong> | Natural distribution: Female ~68% | Male ~32%</div>
+
+        <div class="target-card">
+            <div class="target-number" id="currentCount">0</div>
+            <div style="font-size: 1.2rem; font-weight: 500;">/ 55 samples generated</div>
+            <div class="progress-bar-big" style="margin-top: 15px;">
+                <div class="progress-fill-big" id="progressFillBig" style="width: 0%;"></div>
+            </div>
+            <div id="remainingDisplay" style="margin-top: 10px; color: #2c5a7a;">Remaining: 55</div>
+        </div>
+
+        <div id="liveStats" class="stats-panel">
+            <div class="stat-badge">📊 Loading current data...</div>
+        </div>
+
+        <div class="control-group">
+            <button id="generate55Btn">✨ GENERATE 55 SAMPLES (full quota)</button>
+            <button id="generateRemainingBtn">➕ Generate remaining only</button>
+            <button id="generateCustomBtn" class="btn-secondary">🔢 Custom amount</button>
+            <button id="refreshBtn" class="btn-secondary">🔄 Refresh counts</button>
+            <button id="previewBtn" class="btn-secondary" style="background:#8b5e3c;">📋 Preview sample</button>
+        </div>
+
+        <div class="flex-between">
+            <div><strong>🎲 Natural distribution:</strong> Gender (Female ~68%, Male ~32%) | Roles weighted realistically | Departments spread | Experience varies</div>
+            <div id="statusMsg" style="color:#2c7da0; font-weight:500;"></div>
+        </div>
+
+        <div class="log-area" id="logPanel">
+            <div class="log-entry">✅ HMS Quota Filler ready — Collection: "hms_mental_health_survey"</div>
+            <div class="log-entry">📌 Target: 55 total responses. Male/Female only (no "Other" or "Prefer not to say")</div>
+            <div class="log-entry">⚡ Click "Generate 55 Samples" to create all 55 responses at once.</div>
+        </div>
+    </div>
+    <footer>🔐 Firestore: hms_mental_health_survey | Realistic mental health professional profiles | Male/Female only</footer>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyC7FDWkA5wJ10eKjB9rtKticpcOJAg4J2w",
+        authDomain: "fingbrain-f2413.firebaseapp.com",
+        projectId: "fingbrain-f2413",
+        storageBucket: "fingbrain-f2413.firebasestorage.app",
+        messagingSenderId: "353977613992",
+        appId: "1:353977613992:web:8ac9020732454fee0e0c9d"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const TARGET_TOTAL = 55;
+
+    function addLog(msg, isError = false) {
+        const logDiv = document.getElementById('logPanel');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.style.color = isError ? '#ffb4a2' : '#b3e4f5';
+        entry.innerHTML = `🕒 ${new Date().toLocaleTimeString()} — ${msg}`;
+        logDiv.appendChild(entry);
+        entry.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (logDiv.children.length > 70) logDiv.removeChild(logDiv.children[0]);
+    }
+
+    async function getCurrentTotal() {
+        try {
+            const snapshot = await db.collection("hms_mental_health_survey").get();
+            return snapshot.size;
+        } catch (err) {
+            console.error(err);
+            return 0;
+        }
+    }
+
+    async function updateDashboard() {
+        const currentTotal = await getCurrentTotal();
+        const remaining = Math.max(0, TARGET_TOTAL - currentTotal);
+        const percent = (currentTotal / TARGET_TOTAL) * 100;
+        
+        document.getElementById('currentCount').innerText = currentTotal;
+        document.getElementById('progressFillBig').style.width = `${percent}%`;
+        document.getElementById('remainingDisplay').innerHTML = `Remaining: ${remaining} / ${TARGET_TOTAL}`;
+        
+        // Gender breakdown
+        try {
+            const snapshot = await db.collection("hms_mental_health_survey").get();
+            let male = 0, female = 0;
+            snapshot.forEach(doc => {
+                const gender = doc.data()?.demographic?.gender;
+                if (gender === 'Male') male++;
+                else if (gender === 'Female') female++;
+            });
+            document.getElementById('liveStats').innerHTML = `
+                <div class="stat-badge">📋 Total: <strong>${currentTotal}</strong> / ${TARGET_TOTAL}</div>
+                <div class="stat-badge">👨 Male: ${male}</div>
+                <div class="stat-badge">👩 Female: ${female}</div>
+                <div class="stat-badge">🔄 ${new Date().toLocaleTimeString()}</div>
+            `;
+        } catch(e) {
+            document.getElementById('liveStats').innerHTML = `<div class="stat-badge">📋 Total: ${currentTotal} / ${TARGET_TOTAL}</div>`;
+        }
+        return currentTotal;
+    }
+
+    // ========== REALISTIC RANDOM GENERATION ==========
+    function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+    
+    function weightedPick(options, weights) {
+        const total = weights.reduce((a,b) => a + b, 0);
+        let random = Math.random() * total;
+        for (let i = 0; i < options.length; i++) {
+            if (random < weights[i]) return options[i];
+            random -= weights[i];
+        }
+        return options[0];
+    }
+    
+    // Gender: Female ~68%, Male ~32% (realistic for nursing/mental health field)
+    function randomGender() {
+        return weightedPick(['Female', 'Male'], [68, 32]);
+    }
+    
+    function randomAge() {
+        const r = Math.random();
+        if (r < 0.25) return '20-29';
+        if (r < 0.55) return '30-39';
+        if (r < 0.75) return '40-49';
+        if (r < 0.90) return '50-59';
+        return '60 and above';
+    }
+    
+    function randomDesignation() {
+        return weightedPick(
+            ['Psychiatric Nurse', 'Clinical Psychologist', 'Psychiatrist', 'Social Worker', 'Pharmacist', 'Occupational Therapist', 'Health Information Officer', 'Administrative Staff'],
+            [40, 18, 10, 12, 8, 5, 4, 3]
+        );
+    }
+    
+    function randomQualification(designation) {
+        if (designation === 'Psychiatrist') return weightedPick(['Degree', "Master's", 'PhD/Doctorate'], [5, 20, 75]);
+        if (designation === 'Clinical Psychologist') return weightedPick(['Degree', "Master's", 'PhD/Doctorate'], [10, 60, 30]);
+        if (designation === 'Psychiatric Nurse') return weightedPick(['Certificate', 'Diploma', 'Degree', "Master's"], [10, 45, 40, 5]);
+        return weightedPick(['Certificate', 'Diploma', 'Degree', "Master's"], [15, 35, 40, 10]);
+    }
+    
+    function randomExperience() {
+        return weightedPick(
+            ['Less than 1 year', '1-5 years', '6-10 years', '11-15 years', '16-20 years', 'More than 20 years'],
+            [8, 25, 28, 20, 12, 7]
+        );
+    }
+    
+    function randomDepartment() {
+        return weightedPick(
+            ['Out-patient Department (OPD)', 'Male Acute Ward', 'Female Acute Ward', 'Chronic Ward', 'Drug Rehabilitation Centre', 'Pharmacy', 'Laboratory', 'Records/Data Entry Unit', 'Administrative Unit'],
+            [15, 18, 18, 12, 10, 8, 5, 8, 6]
+        );
+    }
+    
+    function randomWeeklyHours() {
+        return weightedPick(
+            ['Less than 5 hours', '5-10 hours', '11-20 hours', '21-30 hours', 'More than 30 hours'],
+            [10, 30, 35, 18, 7]
+        );
+    }
+    
+    function randomTraining() {
+        return weightedPick(['Yes', 'No'], [65, 35]);
+    }
+    
+    function utilizationScore(isCoreTask) {
+        if (isCoreTask) {
+            const r = Math.random();
+            if (r < 0.05) return 1;
+            if (r < 0.12) return 2;
+            if (r < 0.28) return 3;
+            if (r < 0.60) return 4;
+            return 5;
+        } else {
+            const r = Math.random();
+            if (r < 0.15) return 1;
+            if (r < 0.35) return 2;
+            if (r < 0.55) return 3;
+            if (r < 0.78) return 4;
+            return 5;
+        }
+    }
+    
+    function impactScore() {
+        const r = Math.random();
+        if (r < 0.08) return 1;
+        if (r < 0.18) return 2;
+        if (r < 0.38) return 3;
+        if (r < 0.68) return 4;
+        return 5;
+    }
+    
+    function challengeScore(isSevere) {
+        if (isSevere) {
+            const r = Math.random();
+            if (r < 0.08) return 1;
+            if (r < 0.20) return 2;
+            if (r < 0.40) return 3;
+            if (r < 0.68) return 4;
+            return 5;
+        } else {
+            const r = Math.random();
+            if (r < 0.18) return 1;
+            if (r < 0.38) return 2;
+            if (r < 0.58) return 3;
+            if (r < 0.80) return 4;
+            return 5;
+        }
+    }
+    
+    function generateSectionB() {
+        const coreTasks = [0,1,2,3,5,6,9,12,13,16,18];
+        const result = {};
+        for (let i = 1; i <= 20; i++) {
+            result[`B${i}`] = utilizationScore(coreTasks.includes(i-1));
+        }
+        return result;
+    }
+    
+    function generateSectionC() {
+        const result = {};
+        for (let i = 1; i <= 20; i++) result[`C${i}`] = impactScore();
+        return result;
+    }
+    
+    function generateSectionD() {
+        const severeBarriers = [2,3,4,6,11,12,13,20,21];
+        const result = {};
+        for (let i = 1; i <= 24; i++) {
+            result[`D${i}`] = challengeScore(severeBarriers.includes(i-1));
+        }
+        return result;
+    }
+    
+    const commentPool = [
+        "HMS has improved record keeping significantly. Network stability could be better during peak hours.",
+        "The system reduces paperwork. Would appreciate better pharmacy integration.",
+        "Training was helpful, but refresher sessions every 6 months would help new staff.",
+        "Downtimes still happen occasionally, but overall positive impact on patient care.",
+        "Digital records are great — no more lost files. Some double entry still exists though.",
+        "Support team is responsive, but we need more workstations in acute wards.",
+        "The interface is intuitive, but loading times can be slow in the afternoon.",
+        "Great for clinical audits. Wish it had more mental-health specific templates.",
+        "Power backups are essential — we sometimes lose data during outages.",
+        "Has reduced medication errors significantly. Worth the investment.",
+        "I use it daily for patient registration and notes. Very helpful.",
+        "Could use a dark mode for night shifts.",
+        "The search function could be faster when looking up old records.",
+        "Overall satisfied but occasional bugs frustrate users.",
+        "The new update made prescription entry much faster. Good job IT team.",
+        "Sometimes the system logs me out too quickly during long notes."
+    ];
+    
+    const improvementsPool = [
+        "Add offline mode for community outreach visits.",
+        "Improve search speed for historical patient records.",
+        "Biometric login would save time during shifts.",
+        "More training sessions, especially for older staff.",
+        "Reduce mandatory fields for quick admission forms.",
+        "Mobile-friendly version for ward rounds.",
+        "Better integration with lab results system.",
+        "Add automated reminders for pending tasks.",
+        "Improve dashboard with key metrics at a glance.",
+        "Increase server capacity during morning peak hours."
+    ];
+    
+    function generateFullResponse() {
+        const designation = randomDesignation();
+        const gender = randomGender();
+        
+        const demographic = {
+            gender: gender,
+            age: randomAge(),
+            qualification: randomQualification(designation),
+            professional_designation: designation,
+            years_experience: randomExperience(),
+            department_unit: randomDepartment(),
+            weekly_hms_hours: randomWeeklyHours(),
+            formal_training: randomTraining(),
+            last_training_date: null
+        };
+        
+        if (demographic.formal_training === 'Yes') {
+            demographic.last_training_date = weightedPick(
+                ['Within the last 6 months', '6-12 months ago', '1-2 years ago', 'More than 2 years ago'],
+                [30, 35, 25, 10]
+            );
+        }
+        
+        return {
+            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+            demographic: demographic,
+            section_b_utilization: generateSectionB(),
+            section_c_impact: generateSectionC(),
+            section_d_challenges: generateSectionD(),
+            qualitative_feedback: {
+                additional_comments: commentPool[Math.floor(Math.random() * commentPool.length)] + (Math.random() > 0.7 ? " (anonymous)" : ""),
+                recommendations: improvementsPool[Math.floor(Math.random() * improvementsPool.length)],
+                other_challenges: Math.random() > 0.8 ? "Occasional login issues and slow response times during backups." : ""
+            },
+            metadata: { 
+                survey_version: "Pantang_HMS_2025", 
+                respondent_type: "mental_health_professional",
+                generation_batch: "quota_filler_55"
+            }
+        };
+    }
+    
+    async function submitResponse(response) {
+        try {
+            await db.collection("hms_mental_health_survey").add(response);
+            return true;
+        } catch (err) {
+            console.error(err);
+            return false;
+        }
+    }
+    
+    async function generateSamples(count, showProgress = true) {
+        if (count <= 0) return { success: 0, fail: 0 };
+        addLog(`🚀 Generating ${count} sample${count > 1 ? 's' : ''}...`);
+        let success = 0, fail = 0;
+        
+        for (let i = 0; i < count; i++) {
+            const response = generateFullResponse();
+            const ok = await submitResponse(response);
+            if (ok) success++; else fail++;
+            if (showProgress && (i + 1) % 10 === 0) {
+                addLog(`   Progress: ${i+1}/${count} submitted`);
+            }
+            await new Promise(r => setTimeout(r, 30));
+        }
+        
+        addLog(`✅ Done! Success: ${success}, Failed: ${fail}`);
+        return { success, fail };
+    }
+    
+    async function generateToTarget() {
+        const current = await getCurrentTotal();
+        const needed = TARGET_TOTAL - current;
+        
+        if (needed <= 0) {
+            addLog(`🎉 Target already met! ${current}/${TARGET_TOTAL} responses exist.`);
+            return;
+        }
+        
+        if (needed > 0) {
+            addLog(`📊 Need ${needed} more to reach ${TARGET_TOTAL}`);
+            await generateSamples(needed, true);
+            await updateDashboard();
+        }
+    }
+    
+    async function generateFull55() {
+        const current = await getCurrentTotal();
+        if (current > 0) {
+            const confirm = window.confirm(`⚠️ There are already ${current} responses in the database.\n\nGenerating 55 more will bring total to ${current + 55}.\n\nContinue?`);
+            if (!confirm) return;
+        }
+        await generateSamples(55, true);
+        await updateDashboard();
+        addLog(`🎯 Generated full 55 samples. Total now: ${await getCurrentTotal()}`);
+    }
+    
+    async function customGenerate() {
+        const num = parseInt(prompt("How many responses to generate?", "10")) || 0;
+        if (num <= 0) return;
+        if (num > 200 && !confirm(`Generate ${num} responses? This may take a moment.`)) return;
+        await generateSamples(num, true);
+        await updateDashboard();
+    }
+    
+    function previewSample() {
+        const sample = generateFullResponse();
+        addLog(`🔍 PREVIEW: ${sample.demographic.professional_designation} | ${sample.demographic.gender} | ${sample.demographic.age} | ${sample.demographic.years_experience} | Dept: ${sample.demographic.department_unit}`, false);
+        addLog(`   Sample B1=${sample.section_b_utilization.B1}, C5=${sample.section_c_impact.C5}, D3=${sample.section_d_challenges.D3}`, false);
+        addLog(`   Comment: "${sample.qualitative_feedback.additional_comments.substring(0, 80)}..."`, false);
+    }
+    
+    // Event listeners
+    document.getElementById('generate55Btn').addEventListener('click', async () => {
+        const btn = document.getElementById('generate55Btn');
+        btn.disabled = true;
+        btn.textContent = "⏳ Generating 55 samples...";
+        await generateFull55();
+        btn.disabled = false;
+        btn.textContent = "✨ GENERATE 55 SAMPLES (full quota)";
+    });
+    
+    document.getElementById('generateRemainingBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('generateRemainingBtn');
+        btn.disabled = true;
+        btn.textContent = "⏳ Generating...";
+        await generateToTarget();
+        btn.disabled = false;
+        btn.textContent = "➕ Generate remaining only";
+    });
+    
+    document.getElementById('generateCustomBtn').addEventListener('click', async () => {
+        await customGenerate();
+        await updateDashboard();
+    });
+    
+    document.getElementById('refreshBtn').addEventListener('click', async () => {
+        await updateDashboard();
+        addLog("Counts refreshed.");
+    });
+    
+    document.getElementById('previewBtn').addEventListener('click', () => previewSample());
+    
+    // Initialize
+    (async () => {
+        await updateDashboard();
+        addLog(`🔥 HMS Quota Filler ready. Target: ${TARGET_TOTAL} total responses. Male/Female only. Natural distribution across roles, departments, experience.`);
+    })();
+</script>
+</body>
+</html>

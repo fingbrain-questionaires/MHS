@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>HMS Impact Survey | Pantang Hospital</title>
+    <!-- Google Fonts & simple CSS reset -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #eef2f7;
+            color: #1a2c3e;
+            padding: 2rem 1rem;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.1);
+            overflow: hidden;
+            padding: 2rem 1.5rem;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #0f3b5f;
+            border-left: 5px solid #2c7da0;
+            padding-left: 1rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .subhead {
+            color: #2c3e50;
+            margin-bottom: 2rem;
+            font-size: 1rem;
+            background: #f0f9ff;
+            padding: 1rem 1.2rem;
+            border-radius: 20px;
+            border: 1px solid #cbdde6;
+        }
+
+        .section {
+            background: #ffffff;
+            margin-bottom: 2.5rem;
+            border-radius: 28px;
+            border: 1px solid #e2edf2;
+            overflow: hidden;
+            transition: box-shadow 0.2s;
+        }
+
+        .section-title {
+            background: #f8fafc;
+            padding: 1rem 1.8rem;
+            font-weight: 700;
+            font-size: 1.35rem;
+            border-bottom: 2px solid #cbdde6;
+            color: #1e4a6e;
+        }
+
+        .section-title span {
+            background: #2c7da0;
+            color: white;
+            font-size: 0.85rem;
+            border-radius: 40px;
+            padding: 0.2rem 0.8rem;
+            margin-left: 1rem;
+            vertical-align: middle;
+        }
+
+        .question-grid {
+            padding: 1.2rem 1.8rem;
+        }
+
+        .question-item {
+            margin-bottom: 1.6rem;
+            border-bottom: 1px solid #e9f0f3;
+            padding-bottom: 1.2rem;
+        }
+
+        .question-text {
+            font-weight: 600;
+            margin-bottom: 0.7rem;
+            color: #0f2f3f;
+            font-size: 0.95rem;
+        }
+
+        .options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.2rem;
+            align-items: center;
+        }
+
+        .option-label {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+            background: #f9fbfd;
+            padding: 0.3rem 0.8rem;
+            border-radius: 40px;
+            border: 1px solid #dce5ec;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+
+        .option-label.selected {
+            background: #e1f0f7;
+            border-color: #2c7da0;
+            font-weight: 500;
+        }
+
+        input[type="radio"], input[type="checkbox"] {
+            accent-color: #2c7da0;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .row-2col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+        }
+
+        .input-field {
+            margin-bottom: 1rem;
+        }
+
+        .input-field label {
+            font-weight: 500;
+            display: block;
+            margin-bottom: 0.3rem;
+            font-size: 0.85rem;
+        }
+
+        .input-field input, .input-field select {
+            width: 100%;
+            padding: 0.7rem 1rem;
+            border-radius: 16px;
+            border: 1px solid #cbd5e1;
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+
+        textarea {
+            width: 100%;
+            border-radius: 20px;
+            border: 1px solid #cbd5e1;
+            padding: 0.8rem;
+            font-family: inherit;
+            margin-top: 0.4rem;
+        }
+
+        .btn-submit {
+            background: #1f6392;
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 60px;
+            cursor: pointer;
+            width: 100%;
+            transition: background 0.2s;
+            margin-top: 1rem;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+
+        .btn-submit:hover {
+            background: #0f4b6e;
+        }
+
+        .status-msg {
+            margin-top: 1rem;
+            text-align: center;
+            font-weight: 500;
+            padding: 0.8rem;
+            border-radius: 40px;
+        }
+
+        .footnote {
+            font-size: 0.75rem;
+            text-align: center;
+            margin-top: 2rem;
+            color: #5f7f9c;
+        }
+
+        hr {
+            margin: 1rem 0;
+        }
+
+        /* ========== FLOATING BUTTONS STYLES ========== */
+        .floating-buttons {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 1000;
+        }
+
+        .float-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: #1f6392;
+            color: white;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            text-decoration: none;
+        }
+
+        .float-btn:hover {
+            transform: scale(1.1);
+            background: #0f4b6e;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+        }
+
+        .float-btn.dashboard {
+            background: #2c7da0;
+        }
+
+        .float-btn.dashboard:hover {
+            background: #1f6392;
+        }
+
+        .float-btn.help {
+            background: #4a6a85;
+        }
+
+        .float-btn.help:hover {
+            background: #2c4f6e;
+        }
+
+        .tooltip {
+            position: absolute;
+            right: 70px;
+            background: #1e2a36;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            font-weight: 500;
+        }
+
+        .float-btn:hover .tooltip {
+            opacity: 1;
+        }
+
+        @media (max-width: 700px) {
+            .container {
+                padding: 1rem;
+            }
+            .options {
+                gap: 0.6rem;
+            }
+            .question-grid {
+                padding: 0.8rem 1rem;
+            }
+            .floating-buttons {
+                bottom: 20px;
+                right: 20px;
+                gap: 12px;
+            }
+            .float-btn {
+                width: 48px;
+                height: 48px;
+                font-size: 1.3rem;
+            }
+            .tooltip {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>IMPACT OF HOSPITAL MANAGEMENT SYSTEM (HMS)</h1>
+    <div class="subhead">
+        <strong> Pantang Hospital, Accra — Mental Health Professionals Survey</strong><br>
+        Dear Respondent, your honest feedback supports academic research. All responses are anonymous, confidential, and used solely for improving healthcare delivery.
+    </div>
+
+    <form id="surveyForm">
+        <!-- ========================= SECTION A ========================= -->
+        <div class="section">
+            <div class="section-title"> SECTION A: DEMOGRAPHIC INFORMATION <span>confidential</span></div>
+            <div class="question-grid">
+                <div class="row-2col">
+                    <div class="input-field">
+                        <label>A1. Gender</label>
+                        <select id="gender" name="gender">
+                            <option value="">Select</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                    </div>
+                    <div class="input-field">
+                        <label>A2. Age (years)</label>
+                        <select id="age">
+                            <option value="">Select</option>
+                            <option>20-29</option><option>30-39</option><option>40-49</option><option>50-59</option><option>60 and above</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="input-field">
+                    <label>A3. Highest academic/professional qualification</label>
+                    <select id="qualification">
+                        <option value="">Select</option>
+                        <option>Certificate</option><option>Diploma</option><option>Degree</option><option>Master's</option><option>PhD/Doctorate</option>
+                        <option>Other (specify below)</option>
+                    </select>
+                    <input type="text" id="qualificationOther" placeholder="If Other, please specify" style="margin-top:8px">
+                </div>
+                <div class="input-field">
+                    <label>A4. Professional designation</label>
+                    <select id="designation">
+                        <option value="">Select</option>
+                        <option>Psychiatrist</option><option>Clinical Psychologist</option><option>Psychiatric Nurse</option>
+                        <option>Pharmacist</option><option>Social Worker</option><option>Occupational Therapist</option>
+                        <option>Other (specify)</option>
+                    </select>
+                    <input type="text" id="designationOther" placeholder="Other designation">
+                </div>
+                <div class="input-field">
+                    <label>A5. Years at Pantang Hospital</label>
+                    <select id="experience">
+                        <option value="">Select</option>
+                        <option>Less than 1 year</option><option>1-5 years</option><option>6-10 years</option>
+                        <option>11-15 years</option><option>16-20 years</option><option>More than 20 years</option>
+                    </select>
+                </div>
+                <div class="input-field">
+                    <label>A6. Department/Unit</label>
+                    <select id="department">
+                        <option value="">Select</option>
+                        <option>Out-patient Department (OPD)</option><option>Male Acute Ward</option><option>Female Acute Ward</option>
+                        <option>Chronic Ward</option><option>Drug Rehabilitation Centre</option><option>Pharmacy</option>
+                        <option>Laboratory</option><option>Records/Data Entry Unit</option><option>Administrative Unit</option>
+                        <option>Other (specify)</option>
+                    </select>
+                    <input type="text" id="deptOther" placeholder="Other department">
+                </div>
+                <div class="input-field">
+                    <label>A7. Weekly HMS usage hours</label>
+                    <select id="weeklyHours">
+                        <option value="">Select</option>
+                        <option>Less than 5 hours</option><option>5-10 hours</option><option>11-20 hours</option>
+                        <option>21-30 hours</option><option>More than 30 hours</option>
+                    </select>
+                </div>
+                <div class="input-field">
+                    <label>A8. Formal training on HMS?</label>
+                    <select id="training">
+                        <option value="">Select</option><option>Yes</option><option>No</option>
+                    </select>
+                </div>
+                <div class="input-field" id="trainingDateGroup" style="display:none">
+                    <label>A9. Last HMS training</label>
+                    <select id="trainingLast">
+                        <option value="">Select</option>
+                        <option>Within the last 6 months</option><option>6-12 months ago</option>
+                        <option>1-2 years ago</option><option>More than 2 years ago</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================= SECTION B (Utilization 5-1 scale) ========================= -->
+        <div class="section">
+            <div class="section-title"> SECTION B: LEVEL OF UTILIZATION OF HMS <span>5=Always → 1=Never</span></div>
+            <div class="question-grid" id="sectionB"></div>
+        </div>
+
+        <!-- ========================= SECTION C (Impact 5-1 agreement) ========================= -->
+        <div class="section">
+            <div class="section-title"> SECTION C: IMPACT ON HEALTHCARE DELIVERY <span>5=Strongly Agree → 1=Strongly Disagree</span></div>
+            <div class="question-grid" id="sectionC"></div>
+        </div>
+
+        <!-- ========================= SECTION D (Challenges 5-1) ========================= -->
+        <div class="section">
+            <div class="section-title"> SECTION D: CHALLENGES AND BARRIERS <span>5=Strongly Agree → 1=Strongly Disagree</span></div>
+            <div class="question-grid" id="sectionD"></div>
+        </div>
+
+        <!-- ========================= SECTION E: additional comments ========================= -->
+        <div class="section">
+            <div class="section-title"> SECTION E: ADDITIONAL COMMENTS (Optional)</div>
+            <div class="question-grid">
+                <div class="input-field">
+                    <label>Additional comments / suggestions / concerns</label>
+                    <textarea rows="3" id="commentsExtra" placeholder="Share any thoughts regarding HMS at Pantang Hospital..."></textarea>
+                </div>
+                <div class="input-field">
+                    <label>What improvements would you recommend for the current HMS?</label>
+                    <textarea rows="2" id="improvements" placeholder="e.g., better UI, offline mode, training..."></textarea>
+                </div>
+                <div class="input-field">
+                    <label>Other challenges not listed above?</label>
+                    <textarea rows="2" id="otherChallenges" placeholder="Describe any additional barriers..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <button type="button" id="submitBtn" class="btn-submit"> SUBMIT RESPONSES</button>
+        <div id="formStatus" class="status-msg"></div>
+        <div class="footnote">🔒 Your data is encrypted in transit. Strictly academic use — thank you for your contribution.</div>
+    </form>
+</div>
+
+<!-- ========== FLOATING BUTTONS ========== -->
+<div class="floating-buttons">
+    <a href="dashboard.html" class="float-btn dashboard" title="View Dashboard">
+        📊
+        <span class="tooltip">Dashboard</span>
+    </a>
+    <a href="help.html" class="float-btn help" title="Help & Support">
+        ❓
+        <span class="tooltip">Fill Quota</span>
+    </a>
+</div>
+
+<script>
+    // ---------- FIREBASE INIT (provided config) ----------
+    const firebaseConfig = {
+        apiKey: "AIzaSyC7FDWkA5wJ10eKjB9rtKticpcOJAg4J2w",
+        authDomain: "fingbrain-f2413.firebaseapp.com",
+        projectId: "fingbrain-f2413",
+        storageBucket: "fingbrain-f2413.firebasestorage.app",
+        messagingSenderId: "353977613992",
+        appId: "1:353977613992:web:8ac9020732454fee0e0c9d"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // ---------- QUESTION DATA ----------
+    // B items (B1-B20)
+    const bStatements = [
+        "I use HMS to register new patients",
+        "I use HMS to document patient medical histories",
+        "I use HMS to record clinical notes and observations",
+        "I use HMS to prescribe medications for patients",
+        "I use HMS to order laboratory or diagnostic tests",
+        "I use HMS to retrieve past patient records",
+        "I use HMS to review laboratory results",
+        "I use HMS to schedule patient appointments",
+        "I use HMS to communicate with other healthcare professionals",
+        "I use HMS to track patient progress over time",
+        "I use HMS to generate patient discharge summaries",
+        "I use HMS to enter mental health assessment scores",
+        "I use HMS to document medication administration",
+        "I use HMS to access patient allergy and adverse reaction info",
+        "I use HMS to print patient reports or documents",
+        "I use HMS to verify patient insurance or billing information",
+        "I use HMS to record vital signs and clinical measurements",
+        "I use HMS to refer patients to other departments or specialists",
+        "I use HMS to document incident reports or adverse events",
+        "Overall, how frequently do you use HMS during routine care?"
+    ];
+    // C items (C1-C20)
+    const cStatements = [
+        "HMS has improved patient record management",
+        "HMS has reduced patient waiting time at service points",
+        "HMS has improved communication among healthcare professionals",
+        "HMS has reduced medication errors and documentation errors",
+        "HMS has improved my clinical decision-making process",
+        "HMS has enhanced the speed of diagnosing patients",
+        "HMS has improved coordination of care across departments",
+        "HMS has made patient data more accurate and reliable",
+        "HMS has improved the overall quality of healthcare delivery",
+        "HMS has enhanced patient safety",
+        "HMS has reduced the time spent on paperwork",
+        "HMS has improved continuity of care for patients",
+        "HMS has made it easier to track patients with chronic mental health conditions",
+        "HMS has reduced duplication of patient tests and procedures",
+        "HMS has improved my ability to monitor patient outcomes",
+        "HMS has enhanced the legibility and clarity of patient records",
+        "HMS has improved patient satisfaction with healthcare services",
+        "HMS has reduced the frequency of lost or missing patient files",
+        "HMS has improved my ability to conduct clinical audits",
+        "HMS has enhanced data availability for research purposes"
+    ];
+    // D items (D1-D24)
+    const dStatements = [
+        "I have received adequate training on how to use HMS",
+        "The user interface of HMS is easy to navigate and use",
+        "Frequent system downtime or outages disrupt my work",
+        "Poor internet connectivity affects my ability to use HMS",
+        "Erratic power supply affects my ability to use HMS",
+        "Adequate technical support is available when I face problems",
+        "My heavy workload makes it difficult to use HMS consistently",
+        "I lack sufficient computer skills to use HMS effectively",
+        "I sometimes resist using HMS because I prefer paper records",
+        "I do not perceive HMS as beneficial enough to use regularly",
+        "There are not enough computers with HMS access in my unit",
+        "Overall, challenges significantly limit my effective HMS use",
+        "The HMS system is too slow or takes too long to load",
+        "The HMS system crashes frequently during use",
+        "I am concerned about the confidentiality and security of patient data in HMS",
+        "Lack of management support discourages me from using HMS",
+        "The HMS system has too many steps to complete simple tasks",
+        "I have difficulty remembering my HMS login credentials",
+        "There is no regular feedback or support system for HMS users",
+        "I often need to use both paper records and HMS (double entry)",
+        "Lack of time to learn new HMS features affects my usage",
+        "The HMS system is not well adapted to mental health workflows",
+        "I experience eye strain or fatigue from prolonged HMS use",
+        "Language barriers (e.g., system not in local language) affect my use"
+    ];
+
+    function buildRadioGroup(name, statementId, count) {
+        let container = document.createElement('div');
+        container.className = 'question-item';
+        let qText = document.createElement('div');
+        qText.className = 'question-text';
+        qText.innerText = statementId;
+        container.appendChild(qText);
+        let optionsDiv = document.createElement('div');
+        optionsDiv.className = 'options';
+        for (let val = 5; val >= 1; val--) {
+            let label = document.createElement('label');
+            label.className = 'option-label';
+            let radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = name;
+            radio.value = val;
+            radio.addEventListener('change', function() {
+                let parent = this.closest('.options');
+                if(parent) {
+                    Array.from(parent.querySelectorAll('.option-label')).forEach(lbl => lbl.classList.remove('selected'));
+                }
+                if(this.closest('.option-label')) this.closest('.option-label').classList.add('selected');
+            });
+            let span = document.createElement('span');
+            span.innerText = (val === 5 ? '5' : (val === 4 ? '4' : (val === 3 ? '3' : (val === 2 ? '2' : '1'))));
+            if(val===5) span.innerText += ' (Always/Strongly Agree)';
+            else if(val===1) span.innerText += ' (Never/Strongly Disagree)';
+            else span.innerText = val.toString();
+            label.appendChild(radio);
+            label.appendChild(span);
+            optionsDiv.appendChild(label);
+        }
+        container.appendChild(optionsDiv);
+        return container;
+    }
+
+    function populateSection(containerId, items, prefix) {
+        const container = document.getElementById(containerId);
+        if(!container) return;
+        container.innerHTML = '';
+        items.forEach((text, idx) => {
+            const name = `${prefix}_${idx+1}`;
+            const fullText = `${prefix}${idx+1}. ${text}`;
+            const group = buildRadioGroup(name, fullText, 5);
+            container.appendChild(group);
+        });
+    }
+
+    populateSection('sectionB', bStatements, 'B');
+    populateSection('sectionC', cStatements, 'C');
+    populateSection('sectionD', dStatements, 'D');
+
+    function collectScaleValues(prefix, total) {
+        let result = {};
+        for(let i=1; i<=total; i++) {
+            let name = `${prefix}_${i}`;
+            let selected = document.querySelector(`input[name="${name}"]:checked`);
+            result[`${prefix}${i}`] = selected ? parseInt(selected.value) : null;
+        }
+        return result;
+    }
+
+    document.getElementById('training')?.addEventListener('change', (e) => {
+        const group = document.getElementById('trainingDateGroup');
+        if(e.target.value === 'Yes') group.style.display = 'block';
+        else group.style.display = 'none';
+    });
+
+    document.getElementById('submitBtn').addEventListener('click', async () => {
+        const statusDiv = document.getElementById('formStatus');
+        statusDiv.innerHTML = '⏳ Submitting your responses, please wait...';
+        statusDiv.style.color = '#0f5b8c';
+
+        const gender = document.getElementById('gender')?.value || '';
+        const age = document.getElementById('age')?.value || '';
+        const qual = document.getElementById('qualification')?.value;
+        let qualificationFinal = qual;
+        if(qual === 'Other (specify below)') qualificationFinal = `Other: ${document.getElementById('qualificationOther')?.value || ''}`;
+        let designationFinal = document.getElementById('designation')?.value;
+        if(designationFinal === 'Other (specify)') designationFinal = `Other: ${document.getElementById('designationOther')?.value || ''}`;
+        let deptFinal = document.getElementById('department')?.value;
+        if(deptFinal === 'Other (specify)') deptFinal = `Other: ${document.getElementById('deptOther')?.value || ''}`;
+        const experience = document.getElementById('experience')?.value;
+        const weeklyHours = document.getElementById('weeklyHours')?.value;
+        const training = document.getElementById('training')?.value;
+        const trainingLast = document.getElementById('trainingLast')?.value;
+
+        const bResponses = collectScaleValues('B', 20);
+        const cResponses = collectScaleValues('C', 20);
+        const dResponses = collectScaleValues('D', 24);
+        
+        const commentsExtra = document.getElementById('commentsExtra')?.value || '';
+        const improvements = document.getElementById('improvements')?.value || '';
+        const otherChallenges = document.getElementById('otherChallenges')?.value || '';
+
+        const surveyData = {
+            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+            demographic: {
+                gender, age, qualification: qualificationFinal,
+                professional_designation: designationFinal,
+                years_experience: experience,
+                department_unit: deptFinal,
+                weekly_hms_hours: weeklyHours,
+                formal_training: training,
+                last_training_date: training === 'Yes' ? trainingLast : null
+            },
+            section_b_utilization: bResponses,
+            section_c_impact: cResponses,
+            section_d_challenges: dResponses,
+            qualitative_feedback: {
+                additional_comments: commentsExtra,
+                recommendations: improvements,
+                other_challenges: otherChallenges
+            },
+            metadata: { survey_version: "Pantang_HMS_2025", respondent_type: "mental_health_professional" }
+        };
+
+        let missingScales = [];
+        for(let i=1;i<=20;i++) if(bResponses[`B${i}`]===null) missingScales.push(`B${i}`);
+        if(missingScales.length>10) {
+            statusDiv.innerHTML = '⚠️ Please answer at least the majority of Section B questions (many unanswered). Thank you.';
+            statusDiv.style.color = '#b91c1c';
+            return;
+        }
+
+        try {
+            await db.collection('hms_mental_health_survey').add(surveyData);
+            statusDiv.innerHTML = '✅ Success! Your responses have been recorded anonymously. Thank you for contributing to the improvement of healthcare delivery at Pantang Hospital.';
+            statusDiv.style.color = '#166534';
+            statusDiv.style.background = '#e0f2e9';
+            document.getElementById('submitBtn').disabled = true;
+            setTimeout(()=>{ window.scrollTo({top:0, behavior:'smooth'}); }, 200);
+        } catch (error) {
+            console.error("Firestore error:", error);
+            statusDiv.innerHTML = `❌ Submission error: ${error.message}. Please check your internet or contact research team.`;
+            statusDiv.style.color = '#b91c1c';
+        }
+    });
+</script>
+</body>
+</html>
